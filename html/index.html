@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Kelvora Tint Meter</title>
+<style>
+ @font-face{font-family:Osw;font-weight:700;src:url(Oswald-Bold.woff2) format("woff2")}
+ body{margin:0;background:transparent;overflow:hidden;font-family:"Arial Narrow",Arial,sans-serif}
+
+ /* device */
+ #meter{position:fixed;right:5vw;bottom:-640px;width:250px;height:440px;transition:bottom .45s cubic-bezier(.2,.8,.3,1)}
+ #meter.open{bottom:11vh}
+ .case{position:absolute;inset:0;border-radius:24px 24px 18px 18px;
+  background:radial-gradient(#ffffff0f 1px,transparent 1.3px) 0 0/4px 4px,linear-gradient(100deg,#3a3c3f,#191a1c 9%,#0e0f10 55%,#17181a 90%,#000);
+  box-shadow:0 34px 40px -6px #000c,inset 2px 3px 2px #ffffff55,inset -4px -7px 10px #000b}
+ .case::before{content:"";position:absolute;inset:8px;border-radius:17px;border:1px solid #0008;box-shadow:0 1px 0 #fff3,inset 0 1px 0 #fff2;pointer-events:none}
+ .screw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ddd,#555 60%,#222)}
+ .screw::after{content:"";position:absolute;left:1px;right:1px;top:4px;height:1px;background:#111;transform:rotate(35deg)}
+ .brand{position:absolute;top:24px;width:100%;text-align:center;font:700 36px/1 Osw,Impact,sans-serif;letter-spacing:2px;color:#fff;white-space:nowrap;text-shadow:0 2px 0 #000}
+ .brand::after{content:"";display:block;width:150px;height:3px;margin:8px auto 0;background:#ff7a1a}
+
+ /* LCD */
+ .lcd{position:absolute;top:92px;left:60px;right:60px;height:62px;border:7px solid;border-color:#030405 #15181b #2b3035 #15181b;border-radius:8px;
+  background:linear-gradient(#aebca0,#c3cfb3);box-shadow:inset 0 7px 12px #0008,0 0 0 1px #0009,0 2px 0 2px #ffffff30}
+ .lcd::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff70,#ffffff18 34%,transparent 35%,transparent 70%,#ffffff20)}
+ #digits{position:absolute;top:9px;left:13px;width:88px;height:44px;filter:drop-shadow(2px 2px 1px #0003)}
+ .caption{position:absolute;top:180px;width:100%;text-align:center;color:#cfd2d6;font-size:12px}
+
+ /* glass slot */
+ .slot{position:absolute;bottom:0;left:104px;width:42px;height:190px;border-radius:8px 8px 0 0;
+  background:linear-gradient(90deg,#000,#17191b 50%,#000);box-shadow:inset 0 9px 10px #000,0 0 0 2px #050607,0 -1px 0 3px #ffffff25}
+ #glass{position:absolute;left:111px;width:28px;height:250px;top:450px;border-radius:5px 5px 0 0;
+  border:1px solid #d9f4ffcc;border-bottom:0;background:linear-gradient(90deg,#d5f2ff88,#8fc3da44 40%,#e8faff77);
+  transition:top .8s ease,background-color .5s}
+ .in #glass{top:262px}
+
+ /* labels */
+ .autocal{position:absolute;left:14px;bottom:90px;width:84px;padding:8px 0;text-align:center;color:#fff;text-transform:uppercase;
+  font:700 11px/1.35 Osw,Impact,sans-serif;letter-spacing:.5px;border-top:2px solid #ff7a1a;border-bottom:2px solid #ff7a1a}
+ .modelno{position:absolute;left:12px;bottom:36px;width:88px;text-align:center;color:#fff;text-transform:uppercase;font:700 10px/1.3 Osw,Impact,sans-serif}
+ .modelno b{display:block;margin-top:4px;color:#ff7a1a;font-size:9px}
+ .insert{position:absolute;right:28px;bottom:38px;width:54px;text-align:center;color:#fff;font:700 17px/1.15 Osw,Impact,sans-serif;text-transform:uppercase}
+ .insert svg{display:block;margin:0 auto 8px}
+
+ /* result toast */
+ #status{position:fixed;top:4vh;right:3vw;width:270px;box-sizing:border-box;padding:12px 16px;text-align:left;white-space:pre-line;
+  font:400 14px/1.5 Arial,sans-serif;color:#fff;background:#121316f2;border-radius:8px;border-left:6px solid #8d9299;box-shadow:0 8px 20px #0008;
+  opacity:0;transform:translateX(30px);transition:.25s}
+ #status::first-line{font-weight:700;font-size:17px}
+ #status.pass,#status.fail{opacity:1;transform:none}
+ #status.pass{border-left-color:#2fbf6b}
+ #status.fail{border-left-color:#e0323d}
+
+ .jolt{animation:jolt .22s ease-out}
+ @keyframes jolt{35%{transform:translateY(-6px)}70%{transform:translateY(2px)}}
+</style>
+</head>
+<body>
+<div id="meter">
+  <div class="case">
+    <i class="screw" style="left:12px;top:12px"></i><i class="screw" style="right:12px;top:12px"></i>
+    <i class="screw" style="left:12px;bottom:12px"></i><i class="screw" style="right:12px;bottom:12px"></i>
+    <div class="brand">TINT METER</div>
+    <div class="lcd"><svg id="digits" viewBox="0 0 150 64" width="142" height="64"></svg></div>
+    <div class="caption">Light passing through glass (%)</div>
+    <div class="slot"></div>
+    <div class="autocal">Auto-<br>Calibrating</div>
+    <div class="modelno">Window tint<br>meter<b>Model KV-7340</b></div>
+    <div class="insert"><svg width="34" height="90" viewBox="0 0 34 90"><polygon points="17,0 34,28 23,28 23,90 11,90 11,28 0,28" fill="#ff7a1a"/></svg>Insert<br>glass</div>
+  </div>
+  <div id="glass"></div>
+</div>
+<div id="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+const SEG = ['4,0 26,0 22,6 8,6','28,2 28,30 22,27 22,8','28,34 28,62 22,56 22,37','8,58 22,58 26,64 4,64',
+  '2,34 8,37 8,56 2,62','2,2 8,8 8,27 2,30','6,32 9,29 21,29 24,32 21,35 9,35'];
+const MAP = {0:'012345',1:'12',2:'01346',3:'01236',4:'1256',5:'02356',6:'023456',7:'012',8:'0123456',9:'012356',
+  '-':'6',C:'0345',A:'012456',L:'345',E:'03456',r:'46',' ':''};
+let timers = [], audio;
+
+const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+const clear = () => { timers.forEach(clearTimeout); timers = []; };
+
+function tone(freq, vol, len, type) {
+  audio = audio || new AudioContext();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  if (type) o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  if (type) g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(t + len);
+}
+const beep  = f => tone(f, 0.08, 0.18);
+const click = (f, v, l) => tone(f, v, l, 'square');
+
+function seat() {
+  click(180, 0.18, 0.07); later(60, () => click(900, 0.06, 0.03));
+  const c = document.querySelector('.case');
+  c.classList.remove('jolt'); void c.offsetWidth; c.classList.add('jolt');
+}
+function lcd(text) {
+  const chars = String(text).padStart(3, ' ').split('');
+  $('digits').innerHTML = chars.map((c, i) =>
+    `<g transform="translate(${20 + i * 40} 0) skewX(-4)">` + SEG.map((p, s) =>
+      `<polygon points="${p}" fill="#14201a" opacity="${(MAP[c] || '').includes(s) ? .95 : .07}"/>`).join('') + '</g>').join('');
+}
+function status(text, cls) { $('status').textContent = text; $('status').className = cls || ''; }
+function empty() { $('glass').style.backgroundColor = ''; lcd(100); status('Ready'); }
+
+window.addEventListener('message', ({ data: d }) => {
+  const m = $('meter');
+  clear();
+  if (d.action === 'show') {
+    m.className = 'open'; $('glass').style.backgroundColor = '';
+    lcd('CAL'); status('Starting');
+    later(1200, empty);
+  }
+  if (d.action === 'hide') { m.className = ''; status(''); }
+  if (d.action === 'reading') {
+    m.className = 'open in'; $('glass').style.backgroundColor = '';
+    status(d.window + ' window');
+    later(750, seat);
+    for (let t = 900; t < d.time; t += 280) later(t, () => click(2200, 0.02, 0.02));
+    for (let t = 0; t < d.time; t += 140) later(t, () => lcd(Math.floor(30 + Math.random() * 60)));
+  }
+  if (d.action === 'error') {
+    m.className = 'open'; lcd('Err'); status(d.text === 'MOVED' ? 'Moved, try again' : 'No glass found', 'fail');
+    later(2500, empty);
+  }
+  if (d.action === 'result') {
+    m.className = 'open in';
+    $('glass').style.backgroundColor = `rgba(5,12,18,${(100 - d.vlt) / 110})`;
+    lcd(d.vlt);
+    beep(d.legal ? 1400 : 600);
+    status(`${d.legal ? 'Tint passed' : 'Illegal tint'}\n${d.window} window: ${d.vlt}% (limit ${d.limit}%)\nPlate ${d.plate}`, d.legal ? 'pass' : 'fail');
+    later(6000, () => { m.className = 'open'; empty(); });
+  }
+});
+lcd(100);
+</script>
+</body>
+</html>
